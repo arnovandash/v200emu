@@ -13,14 +13,24 @@ import sys
 import tempfile
 import time
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from v200ctl import V200  # noqa: E402
 from linkpeer import LinkPeer  # noqa: E402
 
-EMU = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build/emu/v200emu")
-ROM = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "resources/mame_rom/voyage200v310.rom")
-PEDROM = os.path.join(ROOT, "resources/pedrom/pedrom/PedroM-v2.9xu")
+EMU = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build/v200emu")
+ROM = (
+    sys.argv[2]
+    if len(sys.argv) > 2
+    else os.environ.get(
+        "V200_ROM",
+        os.path.join(ROOT, "../voyage200/resources/mame_rom/voyage200v310.rom"),
+    )
+)
+PEDROM = os.environ.get(
+    "V200_PEDROM",
+    os.path.join(ROOT, "../voyage200/resources/pedrom/pedrom/PedroM-v2.9xu"),
+)
 FRAME_CYCLES = 12_000_000 // 90
 
 failures = 0

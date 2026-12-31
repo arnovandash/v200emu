@@ -1,0 +1,7 @@
+build/
+.cache/
+*.png
+*.rom
+*.v2u
+__pycache__/
+.DS_Store
