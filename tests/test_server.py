@@ -24,12 +24,12 @@ ROM = (
     if len(sys.argv) > 2
     else os.environ.get(
         "V200_ROM",
-        os.path.join(ROOT, "../voyage200/resources/mame_rom/voyage200v310.rom"),
+        os.path.join(ROOT, "../resources/mame_rom/voyage200v310.rom"),
     )
 )
 PEDROM = os.environ.get(
     "V200_PEDROM",
-    os.path.join(ROOT, "../voyage200/resources/pedrom/pedrom/PedroM-v2.9xu"),
+    os.path.join(ROOT, "../resources/pedrom/pedrom/PedroM-v2.9xu"),
 )
 FRAME_CYCLES = 12_000_000 // 90
 
