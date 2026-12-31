@@ -6,20 +6,31 @@ TI Voyage 200 (HW2) emulator on the [Moira](https://github.com/dirkwhoffmann/Moi
 
 ```sh
 git submodule update --init
-cmake -S emulator -B build/emu && cmake --build build/emu -j8
-(cd resources/mame_rom && unzip -o v200.zip)        # ROMs are not in git
-./build/emu/v200emu resources/mame_rom/voyage200v310.rom --seconds 30 --shot build/lcd.png
-./build/emu/v200emu resources/mame_rom/voyage200v310.rom --quiet --script emulator/scripts/home-solve.txt
-./build/emu/v200emu resources/mame_rom/voyage200v310.rom --quiet --do "wait 30; press ENTER; type 1+2; press ENTER; wait 2; shot build/calc.png"
+cmake -S . -B build && cmake --build build -j
+(cd ../resources/mame_rom && unzip -o v200.zip)     # ROMs are not in git
+./build/v200emu ../resources/mame_rom/voyage200v310.rom --gui
+./build/v200emu ../resources/mame_rom/voyage200v310.rom --seconds 30 --shot build/lcd.png
+./build/v200emu ../resources/mame_rom/voyage200v310.rom --quiet --script scripts/home-solve.txt
+./build/v200emu ../resources/mame_rom/voyage200v310.rom --quiet --do "wait 30; press ENTER; type 1+2; press ENTER; wait 2; shot build/calc.png"
 ```
 
-Boot PedroM straight from its OS file: `./build/emu/v200emu resources/pedrom/pedrom/PedroM-v2.9xu --seconds 20 --shot build/pedrom.png` (any `.9xu`/`.v2u`/`.89u` is turned into a bootable flash image the TiEmu way, `src/osfile.cpp`).
+Boot PedroM straight from its OS file: `./build/v200emu ../resources/pedrom/pedrom/PedroM-v2.9xu --seconds 20 --shot build/pedrom.png` (any `.9xu`/`.v2u`/`.89u` is turned into a bootable flash image the TiEmu way, `src/osfile.cpp`).
 
-Headless control server (`src/server.h`): `./build/emu/v200emu <image> --serve build/v200.sock`, then `python3 tools/v200ctl.py build/v200.sock "run 30" "press ENTER" "regs"` or `--ascii`. One command per line, one JSON reply per line; time only advances when a command asks. Commands: `status`, `regs`, `run S`, `cycles N`, `until PC [S]`, `step [N]`, input (`press`, `hold`, `release`, `type`, `on`, `wait`, `set`), `screen [gray]` (base64), `shot F [gray]`, `read ADDR LEN`, `write ADDR HEX`, `load ADDR FILE`, `exec ADDR`, `dasm ADDR [N]`, `load_os FILE`, `load_flash FILE`, `save_flash FILE`, `reset`, `log on|off`, `quit`. `tools/v200ctl.py` is also a Python library (`V200(path).cmd(...)`, `.screen()`, `.ascii()`, `.read()`).
+Interactive SDL2 window (`src/gui.cpp`, enabled automatically when SDL2 is found by CMake): `./build/v200emu <image> --gui [--scale N] [--gray]` (default `--scale 4`, i.e., 960×512).
+- `Cmd+G`: toggle frame-averaged grayscale
+- `Cmd+S`: save screenshot to `v200-shot.png`
+- `Cmd+Q`: quit
+- `F12`: hardware `ON` key (IRQ6 abort / wake; window title shows `[SLEEP — F12 to wake]` when asleep or blank)
+- `Ctrl+A..Z`: `DIAMOND` + letter (`Ctrl+C` break, etc.)
+- `Tab`: `2ND+SPACE`
+- Arrows / `Enter` / `Backspace` / `Esc` / `F1–F8`: direct matrix keys
+- Printable ASCII (including `2ND`-layer symbols): timed keystroke injection matching `v200os`'s `kbd.c`
 
-Link port and VIRTUAL_LINK (`src/link.h`): `--link SOCKET` (or the server command `link SOCKET`) connects the calculator's link port to a peer process that plays the device on the other end of the cable. `python3 tools/linkpeer.py SOCKET` is a logging peer; subclass `LinkPeer` to model a device (the ESP32 backpack mock will be one). The emulator drives the peer in lockstep (text lines: wire changes, sent bytes, wake-ups; the peer answers with its wire pulls, its next wake-up and bytes to deliver), so link sessions are deterministic. Both levels are emulated: the byte engine (`$60000C/D/F`, level 4) at whole bytes, and direct wire access (`$60000E`, open drain, either side can pull D0/tip and D1/ring). Server commands `linkbyte HEX` and `linkstatus` work without a peer; `link SOCKET` again replaces the current peer.
+Headless control server (`src/server.h`): `./build/v200emu <image> --serve build/v200.sock`, then `python3 tools/v200ctl.py build/v200.sock "run 30" "press ENTER" "regs"` or `--ascii`. One command per line, one JSON reply per line; time only advances when a command asks. Commands: `status`, `regs`, `run S`, `cycles N`, `until PC [S]`, `step [N]`, input (`press`, `hold`, `release`, `type`, `on`, `wait`, `set`), `screen [gray]` (base64), `shot F [gray]`, `read ADDR LEN`, `write ADDR HEX`, `load ADDR FILE`, `exec ADDR`, `dasm ADDR [N]`, `load_os FILE`, `load_flash FILE`, `save_flash FILE`, `reset`, `log on|off`, `quit`. `tools/v200ctl.py` is also a Python library (`V200(path).cmd(...)`, `.screen()`, `.ascii()`, `.read()`).
 
-Tests: `python3 emulator/tests/test_server.py` (AMS boot and arithmetic, LOAD_EXEC of a hand-assembled program, grayscale averaging, link timeout without a cable, wait-state timing, execution-protection crashes, AMS answering a computer's ready check over VIRTUAL_LINK, direct wire handshake with a peer, PedroM boot and input).
+Link port and VIRTUAL_LINK (`src/link.h`): `--link SOCKET` (or the server command `link SOCKET`) connects the calculator's link port to a peer process that plays the device on the other end of the cable. `python3 tools/linkpeer.py SOCKET` is a logging peer; subclass `LinkPeer` to model a device. The emulator drives the peer in lockstep (text lines: wire changes, sent bytes, wake-ups; the peer answers with its wire pulls, its next wake-up and bytes to deliver), so link sessions are deterministic. Both levels are emulated: the byte engine (`$60000C/D/F`, level 4) at whole bytes, and direct wire access (`$60000E`, open drain, either side can pull D0/tip and D1/ring). Server commands `linkbyte HEX` and `linkstatus` work without a peer; `link SOCKET` again replaces the current peer.
+
+Tests: `python3 tests/test_server.py` (uses `V200_ROM`/`V200_PEDROM` or `../resources/...`; AMS boot and arithmetic, LOAD_EXEC of a hand-assembled program, grayscale averaging, link timeout without a cable, wait-state timing, execution-protection crashes, AMS answering a computer's ready check over VIRTUAL_LINK, direct wire handshake with a peer, PedroM boot and input).
 
 Input scripts (`src/script.h`): `wait S`, `press K [K...]` (chord), `hold K` / `release K`, `type TEXT`, `on`, `shot F.png`, `ram F`, `set hold|gap S`, `log on|off`, `echo`. Key names in `src/keymap.h` (ENTER, ESC, F1-F8, 2ND, DIAMOND, SHIFT, APPS, MODE, CLEAR, arrows, letters, digits, symbols). `--script FILE` runs a file, `--do "a; b"` runs inline commands; `--seconds` then runs extra time after the script.
 
@@ -36,7 +47,8 @@ Screen: screenshots come from the emulated HW2 display memory (see M3). `tools/l
 - **M4 (done 2026-12-20):** control server on a Unix socket (`src/server.cpp`) covering the plan's `LOAD_EXEC`, `INPUT`, `FRAMEBUFFER` and `INSPECT` primitives; Python client/library `tools/v200ctl.py`; OS upgrade files boot directly (`src/osfile.cpp`, **PedroM 0.83 boots to its shell**); grayscale capture: display memory sampled at every LCD frame into a 12-frame history, `grayshot` / `screen gray` average it (verified: 2-of-3 plane flipping gives shade 8/12). Regression tests in `emulator/tests/test_server.py`, all passing.
 - **M5 (done 2026-12-20):** link port (`src/link.cpp`): byte engine with level-sensitive interrupt level 4, no-cable timeout error, direct wire access, and VIRTUAL_LINK peers (`tools/linkpeer.py`). **AMS 3.10 answers a computer's ready check** (`08 68 00 00` in, `88 56 0C 10` out: ACK from a V200, status even = ready). A peer costs about 0.6 s wall per 60 emulated s (polled every emulated ms). Byte timing (`BYTE_CYCLES`, about 10 KB/s) and the timeout (0.5 s) are unverified; the byte engine does not simulate the D-Bus bit handshake on the wires.
 - **M6 (done 2026-12-22):** HW2 execution protection: an instruction fetch (function code pins = program space) from a RAM 4K page marked in `$700000-$700007` (shadow RAM counts as page 63), or from flash at or above `$210000 + ($700012 & $3F) * $10000`, crashes the calculator; the emulator freezes the CPU (time keeps running) and `status` reports the reason, address and PC. Ghost ports `$700008-$70000F` mirror the real ones and are locked by the Protection too. Wait states `$600003` (7-n clocks per bus cycle, RAM and non-RAM separately; verified NOP = 4 clocks at `$FF`, 11 at `$00`). AMS 3.10 at boot: flash exec limit `$0038` (code only below `$590000`), only RAM page `$5xxx` executable, 7 wait states for its first 2.3 s, `$00` again at power-down. Unverified: reset values of the exec ports (assumed all executable, as TiEmu), what a real crash looks like (TiEmu freezes the CPU too). TiEmu bug noted: its `$700006` write falls through into `$700007`.
-- **Next:** Phase 2 (own minimal OS with `m68k-elf-gcc`) and the ESP32 backpack mock on VIRTUAL_LINK.
-- Later: remaining protection (`$700000-7` RAM exec pages, `$700012` flash exec limit, certificate read protection), wait states (`$600003`), link port, headless IPC.
+- **M7 / SDL2 `--gui` (done 2026-12-31):** optional interactive SDL2 window (`src/gui.cpp`, `--gui`, `--scale N`, `--gray`) with nearest-neighbor scaling, grayscale toggle, screenshot hotkey, `F12` ON key, `[SLEEP — F12 to wake]` title indicator, and dual-layer keyboard + timed `2ND` ASCII injection.
+- **Standalone sister repo (2026-12-31):** split out from the original `voyage200` monorepo with history preserved; paired with sister repo `../v200os` (no build dependency on each other).
+- **Next:** hardware timing calibration (OSC1/OSC2, LCD frame rate, link byte speed, level-6 clear rule) once the real Voyage 200 and SilverLink arrive; optional combined `--gui --serve` live-debug mode.
 
 Known approximations: every interrupt level clears when taken (TiEmu's rule; AMS's ON handler does not write the `$60001A` ack, so the real rule is open), OSC2 exactly 2^19 Hz and OSC1 exactly 12 MHz (both RC oscillators, unit-specific: calibrate on hardware), LCD frame rate, uniform 64 KB flash blocks (the BF has small parameter blocks somewhere; check datasheet), flash busy times, Protection authorization check (pattern match on the preceding instruction words; J89hw says the real rule is probably looser), Protection assumed on at reset.
